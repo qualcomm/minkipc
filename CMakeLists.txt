@@ -25,6 +25,8 @@ option(BUILD_RPMB_CLIENT "Build RPMB Client" TRUE)
 
 # Build FSP Client
 option(BUILD_FSP_CLIENT "Build FSP Client" TRUE)
+# Build secure log client
+option(BUILD_SECURE_LOG_CLIENT "Build Qualcomm secure log client" TRUE)
 
 # Build PKCS-11
 option(BUILD_PKCS11 "Build PKCS#11" TRUE)
@@ -100,4 +102,8 @@ endif()
 
 if(BUILD_FSP_CLIENT)
 	add_subdirectory(fsp_client)
+endif()
+
+if(BUILD_SECURE_LOG_CLIENT)
+	add_subdirectory(secure_log_client)
 endif()
