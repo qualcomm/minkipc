@@ -6,7 +6,6 @@
 
 #include "tee_client_api.h"
 
-#define EXAMPLE_GP_APP_NAME "example_gpapp_ta32.mbn"
 #define GP_SAMPLE_APP_NAME  "gpsample.mbn"
 #define GP_SAMPLE2_APP_NAME "gpsample2.mbn"
 #define GP_TEST_APP_NAME    "gptest.mbn"
@@ -16,7 +15,6 @@ enum gp_ta_id {
 	GP_TA_TEST2,
 	GP_TA_TEST,
 	GP_TA_SAMPLE,
-	GP_TA_EXAMPLE,
 	GP_TA_SAMPLE2,
 	GP_TA_COUNT,
 };

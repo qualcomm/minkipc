@@ -548,6 +548,7 @@ static TEEC_Result run_multiply_alloc_buffer_test(void)
 	TEEC_SharedMemory sharedMem = { 0 };
 	TEEC_Result result = TEEC_ERROR_GENERIC;
 	uint32_t return_origin = 0xFFFFFFFF;
+	uint8_t check_buf[BUFFER_SIZE] = { 0 };
 
 	result = TEEC_InitializeContext(NULL, &context);
 	if (result != TEEC_SUCCESS) {
@@ -555,7 +556,7 @@ static TEEC_Result run_multiply_alloc_buffer_test(void)
 		goto err_init_context;
 	}
 
-	result = TEEC_OpenSession(&context, &session, &ta_list[GP_TA_EXAMPLE].uuid,
+	result = TEEC_OpenSession(&context, &session, &ta_list[GP_TA_TEST].uuid,
 				  TEEC_LOGIN_USER, NULL, NULL, &return_origin);
 	if (result != TEEC_SUCCESS) {
 		printf("TEEC_OpenSession failed, ret = 0x%x.\n", result);
@@ -586,22 +587,24 @@ static TEEC_Result run_multiply_alloc_buffer_test(void)
 	operation.params[1].memref.parent = &sharedMem;
 	operation.params[1].memref.offset = 0;
 	operation.params[1].memref.size = BUFFER_SIZE;
+	// Fill check_buf with expected values
+	memset(check_buf, operation.params[0].value.a, sizeof(check_buf));
 
-	// Request multiply on the shared memory
-	printf("Request multiplication on the shared buffer (every 1 byte) "
-	       "by 0x%x\n",
-	       operation.params[0].value.a);
+	// Multiply the shared buffer
 	result = TEEC_InvokeCommand(&session, EXAMPLE_MULTIPLY_HLOS_BUFFER_CMD,
 				    &operation, &return_origin);
-
 	if (result != TEEC_SUCCESS) {
 		printf("TEEC_InvokeCommand failed, ret = 0x%x.\n", result);
 		goto err_invoke_cmd;
 	}
 
-	// Print one byte of the resulted buffer as an example purpose
-	printf("Resulted buffer[0] = 0x%2x\n",
-	       ((uint8_t const *)sharedMem.buffer)[0]);
+	// Compare the full buffer
+	if (memcmp(sharedMem.buffer, check_buf, sizeof(check_buf))) {
+		printf("[TEST FAILED] Buffer comparison failed!\n");
+		result = TEEC_ERROR_GENERIC;
+	} else {
+		printf("[TEST PASSED] Buffer comparison success.\n");
+	}
 
 err_invoke_cmd:
 	TEEC_ReleaseSharedMemory(&sharedMem);
