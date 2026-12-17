@@ -29,6 +29,14 @@
 #define RPMB_PATH "/dev/mmcblk0rpmb"
 #define RPMB_LEGACY_PATH "/dev/block/mmcblk0rpmb"
 
+/* Directories searched when the mmcblk0 paths above are absent */
+#define RPMB_DEV_DIR "/dev"
+#define RPMB_LEGACY_DEV_DIR "/dev/block"
+
+/* RPMB node names are "mmcblk<N>rpmb"; <N> is the MMC host index */
+#define RPMB_DEV_PREFIX "mmcblk"
+#define RPMB_DEV_SUFFIX "rpmb"
+
 /* sysfs attribute name suffixes under /sys/block/<disk>/device/ */
 #define SYSFS_RPMB_SIZE_MULT "raw_rpmb_size_mult"
 #define SYSFS_REL_SECTORS "rel_sectors"
@@ -92,14 +100,126 @@ static int sysfs_read_uint(const char *path)
 	return val;
 }
 
+/* -----------------------------------------------------------------------
+ * RPMB device node discovery
+ * ----------------------------------------------------------------------- */
+
+/*
+ * rpmb_node_index() - parse "mmcblk<N>rpmb" and return N
+ *
+ * Returns the MMC host index, or -1 if @name is not an RPMB node name.
+ */
+static int rpmb_node_index(const char *name)
+{
+	const size_t pfx_len = sizeof(RPMB_DEV_PREFIX) - 1;
+	const size_t sfx_len = sizeof(RPMB_DEV_SUFFIX) - 1;
+	size_t len = strlen(name);
+	const char *p, *end;
+	int idx = 0;
+
+	/* Need at least one digit between the prefix and the suffix. */
+	if (len <= pfx_len + sfx_len)
+		return -1;
+	if (strncmp(name, RPMB_DEV_PREFIX, pfx_len) != 0)
+		return -1;
+	if (strcmp(name + len - sfx_len, RPMB_DEV_SUFFIX) != 0)
+		return -1;
+
+	end = name + len - sfx_len;
+	for (p = name + pfx_len; p < end; p++) {
+		if (*p < '0' || *p > '9')
+			return -1;
+		if (idx > (INT_MAX - (*p - '0')) / 10)
+			return -1;
+		idx = idx * 10 + (*p - '0');
+	}
+	return idx;
+}
+
+/*
+ * emmc_scan_dir() - find the lowest-numbered RPMB node in @dir_path
+ *
+ * Writes the full device path to @path.  Returns 0 if a node was found,
+ * -1 otherwise.  Selecting the lowest index keeps the choice deterministic
+ * when a board exposes more than one MMC host.
+ */
+static int emmc_scan_dir(const char *dir_path, char *path, size_t path_len)
+{
+	DIR *dir;
+	struct dirent *ent;
+	struct stat st;
+	char cand[PATH_MAX];
+	char best[PATH_MAX];
+	int best_idx = -1, idx;
+
+	dir = opendir(dir_path);
+	if (!dir)
+		return -1;
+
+	while ((ent = readdir(dir)) != NULL) {
+		idx = rpmb_node_index(ent->d_name);
+		if (idx < 0 || (best_idx >= 0 && idx >= best_idx))
+			continue;
+		if (snprintf(cand, sizeof(cand), "%s/%s",
+			     dir_path, ent->d_name) >= (int)sizeof(cand))
+			continue;
+		if (stat(cand, &st) != 0)
+			continue;
+		memcpy(best, cand, sizeof(best));
+		best_idx = idx;
+	}
+	closedir(dir);
+
+	if (best_idx < 0)
+		return -1;
+	if (strlen(best) >= path_len)
+		return -1;
+	memcpy(path, best, strlen(best) + 1);
+	return 0;
+}
+
+/*
+ * emmc_find_rpmb_node() - resolve the eMMC RPMB device node path
+ *
+ * The node is named "mmcblk<N>rpmb", where <N> is assigned at MMC host
+ * enumeration time and is not guaranteed to be 0: boards with more than one
+ * MMC host (or an SD slot that probes first) enumerate the eMMC as mmcblk1,
+ * mmcblk2, and so on.  Probe the conventional mmcblk0 paths first so the
+ * common case costs two stat() calls, then fall back to scanning.
+ *
+ * Returns 0 and fills @path on success, -1 if no node was found.
+ */
+static int emmc_find_rpmb_node(char *path, size_t path_len)
+{
+	static const char *const fixed[] = { RPMB_PATH, RPMB_LEGACY_PATH };
+	static const char *const dirs[] = { RPMB_DEV_DIR, RPMB_LEGACY_DEV_DIR };
+	struct stat st;
+	size_t i;
+
+	for (i = 0; i < sizeof(fixed) / sizeof(fixed[0]); i++) {
+		if (stat(fixed[i], &st) != 0)
+			continue;
+		if (strlen(fixed[i]) >= path_len)
+			return -1;
+		memcpy(path, fixed[i], strlen(fixed[i]) + 1);
+		return 0;
+	}
+
+	for (i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
+		if (emmc_scan_dir(dirs[i], path, path_len) == 0)
+			return 0;
+	}
+
+	return -1;
+}
+
 /*
  * Public API
  */
 
 int rpmb_emmc_init(void)
 {
-	struct stat st;
-	const char *rpmb_device = RPMB_PATH;
+	char rpmb_device[PATH_MAX];
 	const char *devname;
 	/*
 	 * RPMB disk names are always short (e.g. "mmcblk0").
@@ -117,13 +237,9 @@ int rpmb_emmc_init(void)
 	memset(&rpmb.info, 0, sizeof(rpmb.info));
 
 	/* Locate the RPMB device node */
-	if (stat(rpmb_device, &st) != 0) {
-		if (stat(RPMB_LEGACY_PATH, &st) != 0) {
-			RPMB_LOG_ERROR("RPMB device not found: %s\n",
-				       strerror(errno));
-			return -1;
-		}
-		rpmb_device = RPMB_LEGACY_PATH;
+	if (emmc_find_rpmb_node(rpmb_device, sizeof(rpmb_device)) != 0) {
+		RPMB_LOG_ERROR("RPMB device not found\n");
+		return -1;
 	}
 
 	/*
@@ -418,54 +534,15 @@ int rpmb_emmc_write(uint32_t *req_buf, uint32_t blk_cnt,
 }
 
 /*
- * emmc_scan_dev - scan /dev/ for any mmcblk*rpmb device node
- */
-static device_id_type emmc_scan_dev(void)
-{
-	DIR *dir;
-	struct dirent *ent;
-	char path[PATH_MAX];
-	size_t len;
-	struct stat st;
-
-	dir = opendir("/dev");
-	if (!dir)
-		return NO_DEVICE;
-
-	while ((ent = readdir(dir)) != NULL) {
-		len = strlen(ent->d_name);
-		if (strncmp(ent->d_name, "mmcblk", 6) != 0)
-			continue;
-		if (len < 10 ||
-		    strcmp(ent->d_name + len - 4, "rpmb") != 0)
-			continue;
-		snprintf(path, sizeof(path), "/dev/%s", ent->d_name);
-		if (stat(path, &st) == 0) {
-			RPMB_LOG_INFO("eMMC RPMB device found: %s\n", path);
-			closedir(dir);
-			return EMMC_RPMB;
-		}
-	}
-	closedir(dir);
-	return NO_DEVICE;
-}
-
-/*
  * rpmb_emmc_probe() - Probe for an eMMC RPMB device
  */
 device_id_type rpmb_emmc_probe(void)
 {
-	struct stat st;
+	char path[PATH_MAX];
 
-	if (stat(RPMB_PATH, &st) == 0) {
-		RPMB_LOG_INFO("eMMC RPMB device found: %s\n", RPMB_PATH);
-		return EMMC_RPMB;
-	}
+	if (emmc_find_rpmb_node(path, sizeof(path)) != 0)
+		return NO_DEVICE;
 
-	if (stat(RPMB_LEGACY_PATH, &st) == 0) {
-		RPMB_LOG_INFO("eMMC RPMB device found: %s\n", RPMB_LEGACY_PATH);
-		return EMMC_RPMB;
-	}
-
-	return emmc_scan_dev();
+	RPMB_LOG_INFO("eMMC RPMB device found: %s\n", path);
+	return EMMC_RPMB;
 }
