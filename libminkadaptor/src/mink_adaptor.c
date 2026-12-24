@@ -626,3 +626,24 @@ int MinkCom_getMemoryObjectInfo(Object memObj, void **address, size_t *size)
 err:
 	return ret;
 }
+
+int MinkCom_getMemoryObjectFromFd(Object rootObj, int dmabufFd, Object *memObj)
+{
+	int ret = Object_OK;
+
+	struct qcomtee_object *memory_object = NULL;
+	struct qcomtee_object *root = (struct qcomtee_object *)rootObj.context;
+	if (!root || !memObj || dmabufFd < 0) {
+		ret = Object_ERROR;
+		goto err;
+	}
+
+	if (qcomtee_memory_object_register(dmabufFd, root, &memory_object)) {
+		ret = Object_ERROR;
+		goto err;
+	}
+
+	*memObj = mink_obj_from_qcomtee_obj(memory_object);
+err:
+	return ret;
+}

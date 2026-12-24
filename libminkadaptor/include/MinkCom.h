@@ -20,6 +20,10 @@ extern "C" {
  */
 int MinkCom_getRootEnvObject(Object *obj);
 
+/* Wrap an existing dma-buf (e.g. protected heap buffer) as a memory object.
+ * Not mapped in userspace; MinkCom_getMemoryObjectInfo() fails for it. */
+int MinkCom_getMemoryObjectFromFd(Object rootObj, int dmabufFd, Object *memObj);
+
 /**
  * @brief Get a ClientEnv object that is registered with QTEE with client's
  * auto-generated credentials
