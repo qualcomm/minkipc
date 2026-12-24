@@ -23,11 +23,22 @@
 #include "rpmb.h"
 #include "rpmb_private.h"
 
-/* eMMC RPMB device paths (char device >= 4.19, block device on older
- * kernels)
+/* eMMC RPMB device search locations: char device node (kernel >= 4.19)
+ * lives under /dev, legacy block device node under /dev/block on older
+ * kernels. The mmcblk index is target-specific and is discovered at
+ * runtime by emmc_scan_dev() -- it must not be hardcoded here.
  */
-#define RPMB_PATH "/dev/mmcblk0rpmb"
-#define RPMB_LEGACY_PATH "/dev/block/mmcblk0rpmb"
+#define RPMB_DEV_DIR "/dev"
+#define RPMB_LEGACY_DEV_DIR "/dev/block"
+
+static const char *const rpmb_search_dirs[] = {
+	RPMB_DEV_DIR, RPMB_LEGACY_DEV_DIR,
+};
+
+/* Cache for the device path discovered by emmc_scan_dev(); empty until the
+ * first successful scan so probe() followed by init() only scans /dev once.
+ */
+static char rpmb_dev_path[PATH_MAX] = {0};
 
 /* sysfs attribute name suffixes under /sys/block/<disk>/device/ */
 #define SYSFS_RPMB_SIZE_MULT "raw_rpmb_size_mult"
@@ -93,13 +104,60 @@ static int sysfs_read_uint(const char *path)
 }
 
 /*
+ * emmc_scan_dev() - scan known device directories for any mmcblk*rpmb
+ * device node and return its path.
+ *
+ * Returns a pointer to rpmb_dev_path holding the discovered device path,
+ * or NULL if no RPMB device node was found. If rpmb_dev_path is already
+ * populated from a prior call, returns it directly without re-scanning.
+ * Not thread-safe.
+ */
+static const char *emmc_scan_dev(void)
+{
+	const size_t num_dirs = sizeof(rpmb_search_dirs) /
+				 sizeof(rpmb_search_dirs[0]);
+	DIR *dir;
+	struct dirent *ent;
+	struct stat st;
+	size_t len, i;
+
+	if (rpmb_dev_path[0] != '\0')
+		return rpmb_dev_path;
+
+	for (i = 0; i < num_dirs; i++) {
+		dir = opendir(rpmb_search_dirs[i]);
+		if (!dir)
+			continue;
+
+		while ((ent = readdir(dir)) != NULL) {
+			len = strlen(ent->d_name);
+			if (strncmp(ent->d_name, "mmcblk", 6) != 0)
+				continue;
+			if (len < 10 ||
+			    strcmp(ent->d_name + len - 4, "rpmb") != 0)
+				continue;
+			snprintf(rpmb_dev_path, sizeof(rpmb_dev_path), "%s/%s",
+				 rpmb_search_dirs[i], ent->d_name);
+			if (stat(rpmb_dev_path, &st) == 0) {
+				RPMB_LOG_INFO("eMMC RPMB device found: %s\n",
+					      rpmb_dev_path);
+				closedir(dir);
+				return rpmb_dev_path;
+			}
+		}
+		closedir(dir);
+	}
+
+	return NULL;
+}
+
+/*
  * Public API
  */
 
 int rpmb_emmc_init(void)
 {
-	struct stat st;
-	const char *rpmb_device = RPMB_PATH;
+	const char *rpmb_device;
 	const char *devname;
 	/*
 	 * RPMB disk names are always short (e.g. "mmcblk0").
@@ -117,13 +175,11 @@ int rpmb_emmc_init(void)
 	memset(&rpmb.info, 0, sizeof(rpmb.info));
 
 	/* Locate the RPMB device node */
-	if (stat(rpmb_device, &st) != 0) {
-		if (stat(RPMB_LEGACY_PATH, &st) != 0) {
-			RPMB_LOG_ERROR("RPMB device not found: %s\n",
-				       strerror(errno));
-			return -1;
-		}
-		rpmb_device = RPMB_LEGACY_PATH;
+	rpmb_device = emmc_scan_dev();
+	if (!rpmb_device) {
+		RPMB_LOG_ERROR("RPMB device not found: %s\n",
+			       strerror(errno));
+		return -1;
 	}
 
 	/*
@@ -418,54 +474,9 @@ int rpmb_emmc_write(uint32_t *req_buf, uint32_t blk_cnt,
 }
 
 /*
- * emmc_scan_dev - scan /dev/ for any mmcblk*rpmb device node
- */
-static device_id_type emmc_scan_dev(void)
-{
-	DIR *dir;
-	struct dirent *ent;
-	char path[PATH_MAX];
-	size_t len;
-	struct stat st;
-
-	dir = opendir("/dev");
-	if (!dir)
-		return NO_DEVICE;
-
-	while ((ent = readdir(dir)) != NULL) {
-		len = strlen(ent->d_name);
-		if (strncmp(ent->d_name, "mmcblk", 6) != 0)
-			continue;
-		if (len < 10 ||
-		    strcmp(ent->d_name + len - 4, "rpmb") != 0)
-			continue;
-		snprintf(path, sizeof(path), "/dev/%s", ent->d_name);
-		if (stat(path, &st) == 0) {
-			RPMB_LOG_INFO("eMMC RPMB device found: %s\n", path);
-			closedir(dir);
-			return EMMC_RPMB;
-		}
-	}
-	closedir(dir);
-	return NO_DEVICE;
-}
-
-/*
  * rpmb_emmc_probe() - Probe for an eMMC RPMB device
  */
 device_id_type rpmb_emmc_probe(void)
 {
-	struct stat st;
-
-	if (stat(RPMB_PATH, &st) == 0) {
-		RPMB_LOG_INFO("eMMC RPMB device found: %s\n", RPMB_PATH);
-		return EMMC_RPMB;
-	}
-
-	if (stat(RPMB_LEGACY_PATH, &st) == 0) {
-		RPMB_LOG_INFO("eMMC RPMB device found: %s\n", RPMB_LEGACY_PATH);
-		return EMMC_RPMB;
-	}
-
-	return emmc_scan_dev();
+	return emmc_scan_dev() ? EMMC_RPMB : NO_DEVICE;
 }
