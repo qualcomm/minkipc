@@ -22,34 +22,6 @@ static struct option testopts[] = {
 	{NULL, 0, NULL, 0},
 };
 
-/* UUID for example_gpapp_ta_uuid */
-const TEEC_UUID example_gpapp_ta_uuid = { 0x11111111,
-					  0x1111,
-					  0x1111,
-					  { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
-					    0x11, 0x11 } };
-
-/* UUID for gptest app */
-const TEEC_UUID gp_test_uuid = { 0xCAD10542,
-				 0X34E4,
-				 0X452D,
-				 { 0X61, 0X56, 0XE9, 0X79, 0XAA, 0X6E, 0X61,
-				   0XBC } };
-
-/* UUID for gptest2 app */
-const TEEC_UUID gp_test2_uuid = { 0x23914957,
-				  0XC174,
-				  0X4EA6,
-				  { 0X54, 0XD1, 0XDA, 0X82, 0X0F, 0X77, 0XB4,
-				    0XB0 } };
-
-/* UUID for gpsample2 app */
-const TEEC_UUID gp_sample2_uuid = { 0Xc02cac07,
-				    0X2639,
-				    0X4ef0,
-				    { 0Xbc, 0x12, 0Xc4, 0Xaf, 0X1f, 0Xb3, 0Xe2,
-				      0X76 } };
-
 #define BUFFER_SIZE 0x1000
 #define ALLOC_SIZE_02 0x2800
 #define SIZE_02 0x2000
@@ -85,7 +57,7 @@ static TEEC_Result run_gptest_app_cmds(void)
 		goto err_init_context;
 	}
 
-	result = TEEC_OpenSession(&context, &session, &gp_test_uuid,
+	result = TEEC_OpenSession(&context, &session, &ta_list[GP_TA_TEST].uuid,
 				  TEEC_LOGIN_USER, NULL, NULL, &return_origin);
 	if (result != TEEC_SUCCESS) {
 		printf("TEEC_OpenSession failed, ret = 0x%x.\n", result);
@@ -141,7 +113,7 @@ static TEEC_Result run_compare_tmp_buffer_test(void)
 		goto err_init_context;
 	}
 
-	result = TEEC_OpenSession(&context, &session, &gp_test_uuid,
+	result = TEEC_OpenSession(&context, &session, &ta_list[GP_TA_TEST].uuid,
 				  TEEC_LOGIN_USER, NULL, NULL, &return_origin);
 	if (result != TEEC_SUCCESS) {
 		printf("TEEC_OpenSession failed, ret = 0x%x.\n", result);
@@ -220,7 +192,7 @@ static TEEC_Result run_temp_memory_ref_test(void)
 		goto err_init_context;
 	}
 
-	result = TEEC_OpenSession(&context, &session, &gp_test_uuid,
+	result = TEEC_OpenSession(&context, &session, &ta_list[GP_TA_TEST].uuid,
 				  TEEC_LOGIN_USER, NULL, NULL, &return_origin);
 	if (result != TEEC_SUCCESS) {
 		printf("TEEC_OpenSession failed, ret = 0x%x.\n", result);
@@ -306,7 +278,7 @@ static TEEC_Result run_allocate_partial_mem_offset_test(void)
 		goto err_init_context;
 	}
 
-	result = TEEC_OpenSession(&context, &session, &gp_test_uuid,
+	result = TEEC_OpenSession(&context, &session, &ta_list[GP_TA_TEST].uuid,
 				  TEEC_LOGIN_USER, NULL, NULL, &return_origin);
 	if (result != TEEC_SUCCESS) {
 		printf("TEEC_OpenSession failed, ret = 0x%x.\n", result);
@@ -396,7 +368,7 @@ static TEEC_Result run_register_partial_mem_offset_test(void)
 		goto err_init_context;
 	}
 
-	result = TEEC_OpenSession(&context, &session, &gp_test_uuid,
+	result = TEEC_OpenSession(&context, &session, &ta_list[GP_TA_TEST].uuid,
 				  TEEC_LOGIN_USER, NULL, NULL, &return_origin);
 	if (result != TEEC_SUCCESS) {
 		printf("TEEC_OpenSession failed, ret = 0x%x.\n", result);
@@ -492,7 +464,7 @@ static TEEC_Result run_compare_register_buffer_test(void)
 		goto err_init_context;
 	}
 
-	result = TEEC_OpenSession(&context, &session, &gp_test_uuid,
+	result = TEEC_OpenSession(&context, &session, &ta_list[GP_TA_TEST].uuid,
 				  TEEC_LOGIN_USER, NULL, NULL, &return_origin);
 	if (result != TEEC_SUCCESS) {
 		printf("TEEC_OpenSession failed, ret = 0x%x.\n", result);
@@ -576,6 +548,7 @@ static TEEC_Result run_multiply_alloc_buffer_test(void)
 	TEEC_SharedMemory sharedMem = { 0 };
 	TEEC_Result result = TEEC_ERROR_GENERIC;
 	uint32_t return_origin = 0xFFFFFFFF;
+	uint8_t check_buf[BUFFER_SIZE] = { 0 };
 
 	result = TEEC_InitializeContext(NULL, &context);
 	if (result != TEEC_SUCCESS) {
@@ -583,7 +556,7 @@ static TEEC_Result run_multiply_alloc_buffer_test(void)
 		goto err_init_context;
 	}
 
-	result = TEEC_OpenSession(&context, &session, &example_gpapp_ta_uuid,
+	result = TEEC_OpenSession(&context, &session, &ta_list[GP_TA_TEST].uuid,
 				  TEEC_LOGIN_USER, NULL, NULL, &return_origin);
 	if (result != TEEC_SUCCESS) {
 		printf("TEEC_OpenSession failed, ret = 0x%x.\n", result);
@@ -614,22 +587,24 @@ static TEEC_Result run_multiply_alloc_buffer_test(void)
 	operation.params[1].memref.parent = &sharedMem;
 	operation.params[1].memref.offset = 0;
 	operation.params[1].memref.size = BUFFER_SIZE;
+	// Fill check_buf with expected values
+	memset(check_buf, operation.params[0].value.a, sizeof(check_buf));
 
-	// Request multiply on the shared memory
-	printf("Request multiplication on the shared buffer (every 1 byte) "
-	       "by 0x%x\n",
-	       operation.params[0].value.a);
+	// Multiply the shared buffer
 	result = TEEC_InvokeCommand(&session, EXAMPLE_MULTIPLY_HLOS_BUFFER_CMD,
 				    &operation, &return_origin);
-
 	if (result != TEEC_SUCCESS) {
 		printf("TEEC_InvokeCommand failed, ret = 0x%x.\n", result);
 		goto err_invoke_cmd;
 	}
 
-	// Print one byte of the resulted buffer as an example purpose
-	printf("Resulted buffer[0] = 0x%2x\n",
-	       ((uint8_t const *)sharedMem.buffer)[0]);
+	// Compare the full buffer
+	if (memcmp(sharedMem.buffer, check_buf, sizeof(check_buf))) {
+		printf("[TEST FAILED] Buffer comparison failed!\n");
+		result = TEEC_ERROR_GENERIC;
+	} else {
+		printf("[TEST PASSED] Buffer comparison success.\n");
+	}
 
 err_invoke_cmd:
 	TEEC_ReleaseSharedMemory(&sharedMem);
@@ -679,7 +654,7 @@ static int run_invoke_cmd_cancellation_test(void)
 		goto err_init_context;
 	}
 
-	result = TEEC_OpenSession(&context, &session, &gp_sample2_uuid,
+	result = TEEC_OpenSession(&context, &session, &ta_list[GP_TA_SAMPLE2].uuid,
 				  TEEC_LOGIN_USER, NULL, NULL, &returnOrigin);
 	if (result != TEEC_SUCCESS) {
 		printf("TEEC_OpenSession failed, ret = 0x%x.\n", result);
