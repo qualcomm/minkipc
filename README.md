@@ -66,6 +66,18 @@ sudo apt-get update
 sudo apt-get install libcbor-dev:arm64
 ```
 
+## systemd Services
+
+See the [systemd service guide](qtee_supplicant/systemd-services.md) for installation,
+configuration, startup, and troubleshooting of the QTEE supplicant and storage
+configuration services.
+
+Manual page generation is disabled by default. When systemd services are enabled,
+set `-DBUILD_MANPAGES=ON` to generate and install `minkipc-systemd-services(7)` from
+the same guide. This requires `lowdown` on the build machine; CMake reports an error
+if it is unavailable. Reading the local manual requires a manual page viewer on
+the target system.
+
 ## Tests
 List of available tests for each module are available in the module's README file.
 

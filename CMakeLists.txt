@@ -29,6 +29,9 @@ option(BUILD_FSP_CLIENT "Build FSP Client" TRUE)
 # Build PKCS-11
 option(BUILD_PKCS11 "Build PKCS#11" TRUE)
 
+# Build systemd service manual pages
+option(BUILD_MANPAGES "Build systemd service manual pages" OFF)
+
 include(GNUInstallDirs)
 
 set(MINKIDLC_BIN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/idlc" CACHE PATH "Directory containing the idlc executable")
