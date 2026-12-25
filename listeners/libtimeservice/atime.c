@@ -369,7 +369,7 @@ int smci_dispatch(void *buf, size_t buf_len)
 	MSGD("Time dispatch starts\n");
 
 	/* Buffer size is 4K page-aligned and should always be big enough to
-	 * accomodate the largest of time structs.
+	 * accommodate the largest of time structs.
 	 */
 	if (buf_len < TZ_MAX_BUF_LEN) {
 		MSGE("[%s:%d] Invalid buffer len.\n", __func__, __LINE__);

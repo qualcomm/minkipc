@@ -1587,7 +1587,7 @@ int32_t MarshalOut_caller(MinkSocket *minksock, ObjectTable *objTable, uint32_t 
     }
 
     if (isPrimordialOrPrimordialFwd(args[i].o)) {
-      LOG_ERR("promordial or primordialFwd cannot be MinkIPC param\n");
+      LOG_ERR("primordial or primordialFwd cannot be MinkIPC param\n");
       return Object_ERROR;
     }
 
@@ -1779,7 +1779,7 @@ int32_t MarshalOut_callee(MinkSocket *minksock, ObjectTable *objTable,
     }
 
     if (isPrimordialOrPrimordialFwd(args[i].o)) {
-      LOG_ERR("promordial or primordialFwd cannot be MinkIPC param\n");
+      LOG_ERR("primordial or primordialFwd cannot be MinkIPC param\n");
       return Object_ERROR;
     }
 
