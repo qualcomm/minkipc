@@ -149,7 +149,7 @@ void CloseNotifier_notify(CloseNotifier *me, uint32_t event)
  *        implementing the target.
  *
  *@param[target]: Penetrate the proxy until the actual target.
- *@param[handler]: Register handler to target, handler to deal with disconnected secenarios.
+ *@param[handler]: Register handler to target, handler to deal with disconnected scenarios.
  *@param[subNotifier]: subNotifier is a subset of notifier.
 */
 static
@@ -165,7 +165,7 @@ int32_t CloseNotifier_penetrateRegister(Object target, Object handler, Object *s
     return Object_ERROR;
   }
   if (MSForwarder_derivePrimordial(msFwd, &counterPmd)) {
-    LOG_ERR("Fail to get promordial\n");
+    LOG_ERR("Fail to get primordial\n");
     return Object_ERROR;
   }
 
@@ -191,16 +191,16 @@ int32_t subCloseNotifier_new(Object handler, Object furtherNotifier, Object *obj
   me->refs = 1;
 /*
   in multiple connection scenario, handler is marshallIn parameter
-  only with reference from notifier can it survives in intermedium
+  only with reference from notifier can it survive in intermedium
   endpoint after registration broadcast return
-  So notifier refers to handler to make it survived.
+  So notifier refers to handler to make it survive.
 */
   Object_INIT(me->handler, handler);
 /*
   in multiple connection scenario, subNotifier is marshalOut parameter
-  it was born in intermedium endpoint and still suvives after registration
+  it was born in intermedium endpoint and still survives after registration
   broadcast return.
-  So notifier cannot refer to handler to avoid counts mismatch in furture notifier
+  So notifier cannot refer to handler to avoid counts mismatch in further notifier
 */
   me->subNotifier = furtherNotifier;
   QNode_construct(&me->node);

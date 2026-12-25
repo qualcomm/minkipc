@@ -126,7 +126,7 @@ int smci_dispatch(void *buf, size_t buf_len)
 	MSGD("GPFSDispatch starts!\n");
 
 	/* Buffer size is 4K aligned and should always be big enough to
-	 * accomodate the largest of gpfs structs */
+	 * accommodate the largest of gpfs structs */
 	if (buf_len < TZ_GP_MAX_BUF_LEN) {
 		MSGE("[%s:%d] Invalid buffer len.\n", __func__, __LINE__);
 		return -1; // This should be reported as a transport error

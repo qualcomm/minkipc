@@ -267,7 +267,7 @@ void MinkSocket_preDeleteForwarder(MinkSocket *me, MSForwarder *msFwd)
 
   vm_osal_mutex_lock(&me->mutex);
 
-  //promordial is not allown to be released from remote
+  //primordial is not allowed to be released from remote
   if ((msFwd->handle >= 0) && (PRIMORDIAL_HANDLE != msFwd->handle)) {
     MinkSocket_sendClose(me, msFwd->handle);
   }

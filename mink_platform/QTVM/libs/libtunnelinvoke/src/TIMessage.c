@@ -43,7 +43,7 @@
 #define markLocalInDestDomain(obj) (obj & ~REMOTE_IN_DEST_DOMAIN)
 
 /* We use handle 0 to identify Object_NULL (gNullTIMessageObj).
-   Shifting by 1 to accomodate this discrepancy happens during marshalling
+   Shifting by 1 to accommodate this discrepancy happens during marshalling
    when converting between handles and OT indexes. */
 #define HANDLE_TO_INDEX(h) (markLocalInDestDomain(h) - 1)
 #define INDEX_TO_HANDLE(i) (i + 1)

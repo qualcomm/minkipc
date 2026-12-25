@@ -1060,7 +1060,7 @@ static void _envCredentialsTest(Object cred, bool isPlatformInfo)
  * --------------- TEST CASES DEFINITION ---------------
  */
 /**
- * @brief Composite secenario opening embedded process testing
+ * @brief Composite scenario opening embedded process testing
  *
  * Open embedded process successfully when MinkPlatformTest connects to QTVM and fail to open
  * embedded process when MinkPlatformTest connects to OEMVM

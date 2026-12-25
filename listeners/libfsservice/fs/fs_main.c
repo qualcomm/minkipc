@@ -127,7 +127,7 @@ int smci_dispatch(void *buf, size_t buf_len)
 	MSGD("FSDispatch starts!\n");
 
 	/* Buffer size is 4K aligned and should always be big enough to
-	 * accomodate the largest of fs structs */
+	 * accommodate the largest of fs structs */
 	if (buf_len < TZ_MAX_BUF_LEN) {
 		MSGE("[%s:%d] Invalid buffer len.\n", __func__, __LINE__);
 		return -1; // This should be reported as a transport error
@@ -138,7 +138,7 @@ int smci_dispatch(void *buf, size_t buf_len)
 
 	/* Make sure that partition is mounted before proceeding */
 	if (!is_persist_partition_mounted()) {
-		MSGE("persist partition is not mounted, dispatch failed!\n.");
+		MSGE("persist partition is not mounted, dispatch failed!\n");
 		file_partition_error(fs_cmd_id, buf);
 		return 0;
 	}
@@ -158,7 +158,7 @@ int smci_dispatch(void *buf, size_t buf_len)
 	case TZ_FS_MSG_CMD_FILE_UNLINKAT:
 		MSGD("file_unlinkat starts!\n");
 		ret = file_unlinkat(buf, buf_len, buf, buf_len);
-		MSGD("file_unlinkatis finished!\n");
+		MSGD("file_unlinkat finished!\n");
 		break;
 	case TZ_FS_MSG_CMD_FILE_FCNTL:
 		MSGD("file_fcntl starts!\n");
